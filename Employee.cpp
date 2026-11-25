@@ -1,6 +1,7 @@
 #include <iostream>
 #include "Employee.h"
 #include <cstring>
+#include <math.h>
 using namespace std;
 
 Employee::Employee(){
@@ -33,6 +34,10 @@ int Employee::getSalary(){
 }
 void Employee::printEmployee(){
     cout <<"ID : "<<this->getID()<<" Name : "<<this->getName()<<" Salary : "<<this->getSalary() << endl;
+}
+Employee Employee::comparesalary(Employee e){
+    max(this->salary,e.getSalary());
+    return Employee 
 }
        
 
