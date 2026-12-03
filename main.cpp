@@ -6,6 +6,9 @@ using namespace std;
 
 int main() {
     // 1. Parameterized constructor + getters + printEmployee
+    // Employee e4,e5;
+    // e4(100,"ahmed",10000);
+    // e4.printEmployee();
     Employee e1(1, "mo", 1000);
     cout << "e1 (parameterized): ";
     e1.printEmployee();

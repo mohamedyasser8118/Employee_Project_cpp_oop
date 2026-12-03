@@ -16,5 +16,5 @@ public:
         void setName(const char name[]);
         void setSalary(int salary);
         void printEmployee();
-        Employee comparesalary(Employee e); 
+        // Employee comparesalary(Employee e); 
 };

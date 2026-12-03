@@ -35,10 +35,10 @@ int Employee::getSalary(){
 void Employee::printEmployee(){
     cout <<"ID : "<<this->getID()<<" Name : "<<this->getName()<<" Salary : "<<this->getSalary() << endl;
 }
-Employee Employee::comparesalary(Employee e){
-    max(this->salary,e.getSalary());
-    return Employee 
-}
+// Employee Employee::comparesalary(Employee e){
+//     max(this->salary,e.getSalary());
+//     return Employee 
+// }
        
 
 
