@@ -1,71 +1,69 @@
 #ifndef EMPLOYEE_H
 #define EMPLOYEE_H
 
+#include "Project.h"
+
 /**
- * @brief Represents an employee with encapsulated personal info and assigned projects.
+ * @brief Base class representing an employee with personal info, manager link, and assigned projects.
  *
  * Demonstrates core C++ OOP principles:
- * - Encapsulation (private data and private nested struct `projects`)
- * - Rule of Three (custom copy constructor, copy assignment, and destructor)
+ * - Encapsulation & protected inheritance for derived roles (e.g., Manager)
+ * - Polymorphism via virtual destructor, clone(), getRole(), isManager(), and printDetails()
+ * - Rule of Three (custom copy constructor, copy assignment, and virtual destructor)
  * - Operator overloading (member and friend operators)
+ *
+ * Uses only C-strings and `int` flags (`1`/`0`) — no `std::string` or `bool`.
  */
 class Employee {
-private:
-    /**
-     * @brief Private nested struct representing a single project assigned to an Employee.
-     *
-     * Kept private so external code cannot instantiate or mutate `projects` directly.
-     * Manages its own dynamic memory (`name` and `location`) via Rule of Three.
-     */
-    struct projects {
-        int ID;
-        char* name;
-        char* location;
-
-        projects();
-        projects(int id, const char* name, const char* location);
-        projects(const projects& other);
-        projects& operator=(const projects& other);
-        ~projects();
-
-        int operator==(const projects& other) const;
-        void set(int id, const char* name, const char* location);
-        void print() const;
-    };
-
+protected:
     int ID;
     char* name;
     int salary;
-    projects* proj;
+    int managerID;       // ID of supervising Manager (-1 if unassigned)
+    Project* proj;
     int num_of_projects;
 
 public:
-    // --- Constructors & Destructor (Rule of Three) ---
+    // --- Constructors & Virtual Destructor (Rule of Three) ---
     Employee();
     Employee(int ID, const char name[], int salary);
     Employee(const Employee& employee);
-    ~Employee();
+    virtual ~Employee();
+
+    // --- Polymorphic Interface ---
+    virtual Employee* clone() const;
+    virtual const char* getRole() const;
+    virtual int isManager() const;
+    virtual void printDetails() const;
 
     // --- Employee Getters ---
     int getID() const;
     const char* getName() const;
     int getSalary() const;
+    int getManagerID() const;
     int get_num_of_projects() const;
 
     // --- Safe Project Accessors (read-only, bounds-checked) ---
     int get_project_id(int index) const;
     const char* get_project_name(int index) const;
     const char* get_project_location(int index) const;
+    int get_project_budget(int index) const;
 
     // --- Employee & Project Setters ---
     void setID(int id);
     void setName(const char name[]);
     void setSalary(int salary);
+    void setManagerID(int mgrId);
     void set_num_of_projects(int num_of_projects);
-    void set_project(int index, int id, const char* name, const char* location);
-    void add_project(int id, const char* name, const char* location);
+    void set_project(int index, int id, const char* name, const char* location, int budget = 0);
+    void add_project(int id, const char* name, const char* location, int budget = 0);
 
-    // Prints all assigned projects without exposing the private `projects` type
+    // --- Project Sync Helpers (used by Company when assigning/updating/deleting projects) ---
+    int has_project(int projId) const;
+    int remove_project_by_id(int projId);
+    int update_project_by_id(int projId, const char* name, const char* location, int budget);
+
+    // Prints all assigned projects
     void print_projects() const;
 
     // --- Member Operators ---
@@ -92,6 +90,6 @@ public:
 // --- Non-member Helper Functions ---
 Employee fill_employee(Employee emp);                    // Interactive console input for Employee + projects
 int total_salaries(const int* salaries, int size);       // Sums an array of salaries
-void print_employee(const Employee& emp);                // Prints full Employee details and projects
+void print_employee(const Employee& emp);                // Polymorphically prints Employee / Manager details
 
 #endif

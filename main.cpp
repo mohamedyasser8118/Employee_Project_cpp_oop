@@ -2,14 +2,16 @@
 #include <cstring>
 #include <cassert>
 #include <cstdio>
+#include "Project.h"
 #include "Employee.h"
+#include "Manager.h"
 #include "Company.h"
 #include "ConsoleUI.h"
 
 using namespace std;
 
 /**
- * @brief Runs all automated <cassert> tests for Employee and Company.
+ * @brief Runs all automated <cassert> tests for Employee, Project, Manager, and Company.
  *
  * Returns 0 if every assertion passes.
  */
@@ -216,19 +218,177 @@ static int run_all_tests() {
     assert(comp_copy.getEmployeeCount() == 4);
     assert(comp.getEmployeeCount() == 5); // Original unaffected
     assert(comp_assign.getEmployeeCount() == 5);
-
     cout << "Company CRUD, analytics, resize, and Rule of Three passed." << endl;
-    cout << "\nAll Employee & Company tests passed!" << endl;
+
+    // 12. Stage 4 Tests: First-Class Project, Manager Inheritance/Polymorphism, Hierarchy & Integrity
+    cout << "\n=== 12. Stage 4: Project, Manager & Hierarchy Tests ===" << endl;
+
+    // 12a. First-class Project Rule of Three & member management
+    Project p1(10, "Core ERP", "Cairo", 80000);
+    p1.setManagerID(500);
+    assert(p1.addMember(1) == 1);
+    assert(p1.addMember(1) == 0); // Duplicate member rejected
+    assert(p1.addMember(2) == 1);
+    assert(p1.getMemberCount() == 2);
+    assert(p1.hasMember(1) == 1);
+    assert(p1.getMemberID(1) == 2);
+    assert(p1.getMemberID(5) == -1);
+
+    Project p_copy(p1);
+    Project p_assign;
+    p_assign = p1;
+    p_assign = p_assign;
+    assert(p_copy == p1);
+    assert(p_assign == p1);
+    assert(p_copy.removeMember(1) == 1);
+    assert(p_copy.getMemberCount() == 1);
+    assert(p1.getMemberCount() == 2); // Deep copy intact
+    p_copy.setBudget(95000);
+    assert((p_copy != p1) == 1);
+
+    // 12b. Manager inheritance & polymorphism
+    Manager m1(500, "Karim", 25000, "Engineering");
+    assert(strcmp(m1.getRole(), "Manager") == 0);
+    assert(m1.isManager() == 1);
+    assert(strcmp(m1.getDepartment(), "Engineering") == 0);
+    m1.setDepartment("Platform");
+    assert(strcmp(m1.getDepartment(), "Platform") == 0);
+    assert(m1.addTeamMember(1) == 1);
+    assert(m1.addTeamMember(500) == 0); // Cannot manage self
+    assert(m1.addManagedProject(10) == 1);
+
+    Employee* polyPtr = m1.clone();
+    assert(polyPtr->isManager() == 1);
+    assert(strcmp(polyPtr->getRole(), "Manager") == 0);
+    delete polyPtr;
+
+    // 12c. Company catalog, Manager project responsibility & Employee team hierarchy
+    Company org("Stage4 Corp");
+    assert(org.addManager(Manager(100, "Boss One", 30000, "Backend")) == 1);
+    assert(org.addManager(Manager(101, "Boss Two", 28000, "Frontend")) == 1);
+    assert(org.addEmployee(Employee(200, "Dev A", 12000)) == 1);
+    assert(org.addEmployee(Employee(201, "Dev B", 13000)) == 1);
+    assert(org.getManagerCount() == 2);
+    assert(org.getEmployeeCount() == 4);
+
+    // Assign employees under managers (reject invalid / self-assignment)
+    assert(org.assignEmployeeToManager(200, 201) == 0); // 201 is not a Manager
+    assert(org.assignEmployeeToManager(100, 100) == 0); // Self-assignment rejected
+    assert(org.assignEmployeeToManager(200, 100) == 1);
+    assert(org.assignEmployeeToManager(201, 100) == 1);
+    assert(org.getManagerByID(100)->getTeamCount() == 2);
+    assert(org.getEmployeeAt(org.findIndexByID(200))->getManagerID() == 100);
+
+    // Reassign 201 from Boss One (100) to Boss Two (101)
+    assert(org.assignEmployeeToManager(201, 101) == 1);
+    assert(org.getManagerByID(100)->getTeamCount() == 1);
+    assert(org.getManagerByID(101)->getTeamCount() == 1);
+    assert(org.getEmployeeAt(org.findIndexByID(201))->getManagerID() == 101);
+
+    // Company creates projects, assigns manager, assigns employees, updates & syncs
+    assert(org.addProject(Project(1, "Billing API", "Cairo", 50000)) == 1);
+    assert(org.addProject(Project(1, "Duplicate", "Giza", 1000)) == 0);
+    assert(org.getProjectCount() == 1);
+    assert(org.assignProjectManager(1, 200) == 0); // 200 is not a Manager
+    assert(org.assignProjectManager(1, 100) == 1);
+    assert(org.getProjectAt(0)->getManagerID() == 100);
+    assert(org.getManagerByID(100)->hasManagedProject(1) == 1);
+
+    // Reassign project 1 to Boss Two (101) -> Boss One loses responsibility
+    assert(org.assignProjectManager(1, 101) == 1);
+    assert(org.getManagerByID(100)->hasManagedProject(1) == 0);
+    assert(org.getManagerByID(101)->hasManagedProject(1) == 1);
+
+    // Assign employees to project 1 & verify updateProject syncs copies
+    assert(org.assignProjectToEmployee(1, 200) == 1);
+    assert(org.assignProjectToEmployee(1, 201) == 1);
+    assert(org.getProjectAt(0)->getMemberCount() == 2);
+    assert(org.updateProject(1, "Billing API v2", "Alexandria", 75000) == 1);
+    assert(strcmp(org.getEmployeeAt(org.findIndexByID(200))->get_project_name(0), "Billing API v2") == 0);
+    assert(org.getEmployeeAt(org.findIndexByID(200))->get_project_budget(0) == 75000);
+
+    // Company polymorphic Rule of Three + non-slicing bonus check
+    Company org_copy(org);
+    assert(org_copy.getManagerByID(101) != nullptr);
+    assert(org_copy.giveBonus(101, 2000) == 1);
+    assert(org_copy.getManagerByID(101) != nullptr); // Still a Manager after bonus!
+    assert(org_copy.getManagerByID(101)->getSalary() == 30000);
+    assert(org.getManagerByID(101)->getSalary() == 28000); // Original unaffected
+
+    // Referential integrity: removing Manager 101 clears subordinate & project links
+    assert(org.removeEmployeeByID(101) == 1);
+    assert(org.getEmployeeAt(org.findIndexByID(201))->getManagerID() == -1);
+    assert(org.getProjectAt(0)->getManagerID() == -1);
+    assert(org.getProjectAt(0)->hasMember(101) == 0);
+
+    // Remove employee 200 from project 1, then delete project 1
+    assert(org.removeEmployeeFromProject(1, 200) == 1);
+    assert(org.getEmployeeAt(org.findIndexByID(200))->get_num_of_projects() == 0);
+    assert(org.assignProjectToEmployee(1, 201) == 1);
+    assert(org.removeProjectByID(1) == 1);
+    assert(org.getProjectCount() == 0);
+    assert(org.getEmployeeAt(org.findIndexByID(201))->get_num_of_projects() == 0);
+
+    cout << "Project, Manager inheritance, hierarchy & integrity checks passed." << endl;
+    cout << "\nAll Employee, Project, Manager & Company tests passed!" << endl;
     return 0;
 }
 
-// --- Interactive UI Helper: Arrow-Key Employee Picker ---
+// --- Shared Interactive Picker Helpers ---
 
-static int pickEmployeeIndex(const Company& company, const ConsoleUI& ui, const char* title) {
-    int n = company.getEmployeeCount();
+static int pickStaffIndex(const Company& company, const ConsoleUI& ui,
+                          const char* title, int managersOnly) {
+    int total = company.getEmployeeCount();
+    if (total <= 0) {
+        ui.drawBanner(title, company.getCompanyName());
+        ui.showMessage(6, "No staff members in the company yet.", 1);
+        ui.waitForEsc();
+        return -1;
+    }
+
+    int* indexMap = new int[total];
+    int matchCount = 0;
+    for (int i = 0; i < total; ++i) {
+        const Employee* emp = company.getEmployeeAt(i);
+        if (managersOnly == 0 || emp->isManager() != 0) {
+            indexMap[matchCount] = i;
+            ++matchCount;
+        }
+    }
+
+    if (matchCount == 0) {
+        delete[] indexMap;
+        ui.drawBanner(title, company.getCompanyName());
+        ui.showMessage(6, "No Managers found in the company yet.", 1);
+        ui.waitForEsc();
+        return -1;
+    }
+
+    char (*labelsBuf)[96] = new char[matchCount][96];
+    const char** labels = new const char*[matchCount];
+    for (int i = 0; i < matchCount; ++i) {
+        const Employee* emp = company.getEmployeeAt(indexMap[i]);
+        const char* tag = (emp->isManager() != 0) ? "MGR" : "EMP";
+        snprintf(labelsBuf[i], 96, "[%s ID:%d] %-18s | Sal:%d | Proj:%d",
+                 tag, emp->getID(), emp->getName(),
+                 emp->getSalary(), emp->get_num_of_projects());
+        labels[i] = labelsBuf[i];
+    }
+
+    int picked = ui.showMenu(title, "Use Up/Down + Enter to choose (ESC to cancel)", labels, matchCount);
+    int actualIndex = (picked >= 0) ? indexMap[picked] : -1;
+
+    delete[] labels;
+    delete[] labelsBuf;
+    delete[] indexMap;
+    return actualIndex;
+}
+
+static int pickProjectIndex(const Company& company, const ConsoleUI& ui, const char* title) {
+    int n = company.getProjectCount();
     if (n <= 0) {
         ui.drawBanner(title, company.getCompanyName());
-        ui.showMessage(6, "No employees in the company yet.", 1);
+        ui.showMessage(6, "No projects in the company catalog yet.", 1);
         ui.waitForEsc();
         return -1;
     }
@@ -236,32 +396,43 @@ static int pickEmployeeIndex(const Company& company, const ConsoleUI& ui, const 
     char (*labelsBuf)[96] = new char[n][96];
     const char** labels = new const char*[n];
     for (int i = 0; i < n; ++i) {
-        const Employee* emp = company.getEmployeeAt(i);
-        snprintf(labelsBuf[i], 96, "[ID:%d] %-20s | Salary: %d | Proj: %d",
-                 emp->getID(), emp->getName(), emp->getSalary(), emp->get_num_of_projects());
+        const Project* p = company.getProjectAt(i);
+        const Manager* mgr = (p->getManagerID() >= 0) ? company.getManagerByID(p->getManagerID()) : nullptr;
+        const char* mgrName = (mgr != nullptr) ? mgr->getName() : "Unassigned";
+        snprintf(labelsBuf[i], 96, "[P#%d] %-16s | Mgr: %-12s | Team: %d",
+                 p->getID(), p->getName(), mgrName, p->getMemberCount());
         labels[i] = labelsBuf[i];
     }
 
-    int choice = ui.showMenu(title, "Select an employee with Up/Down + Enter (ESC to cancel)", labels, n);
+    int choice = ui.showMenu(title, "Use Up/Down + Enter to choose (ESC to cancel)", labels, n);
     delete[] labels;
     delete[] labelsBuf;
     return choice;
 }
 
-// --- Screen 1: Add Employee ---
+// --- Screen 1: Add Staff (Employee or Manager) ---
 
-static void screenAddEmployee(Company& company, const ConsoleUI& ui) {
-    ui.drawBanner("ADD NEW EMPLOYEE", company.getCompanyName());
+static void screenAddStaff(Company& company, const ConsoleUI& ui) {
+    const char* roleOpts[] = {
+        "Add Regular Employee (reports to a Manager)",
+        "Add Manager (leads a Department, Team & Projects)"
+    };
+    int roleChoice = ui.showMenu("ADD STAFF MEMBER", company.getCompanyName(), roleOpts, 2);
+    if (roleChoice < 0) return;
+
+    ui.drawBanner(roleChoice == 1 ? "ADD NEW MANAGER" : "ADD NEW EMPLOYEE", company.getCompanyName());
 
     int id = 0;
     char nameBuf[100];
     int salary = 0;
-    int projCount = 0;
+    char deptBuf[80];
 
-    ui.gotoxy(4, 5); cout << "Employee ID       :";
-    ui.gotoxy(4, 6); cout << "Employee Name     :";
+    ui.gotoxy(4, 5); cout << "Staff ID          :";
+    ui.gotoxy(4, 6); cout << "Full Name         :";
     ui.gotoxy(4, 7); cout << "Salary            :";
-    ui.gotoxy(4, 8); cout << "Number of Projects:";
+    if (roleChoice == 1) {
+        ui.gotoxy(4, 8); cout << "Department        :";
+    }
 
     if (ui.readInt(25, 5, 10, &id, 0, 0, 10) == 0) {
         ui.showMessage(12, "Cancelled.", 1);
@@ -269,7 +440,7 @@ static void screenAddEmployee(Company& company, const ConsoleUI& ui) {
         return;
     }
     if (company.findIndexByID(id) != -1) {
-        ui.showMessage(12, "Error: An employee with this ID already exists!", 1);
+        ui.showMessage(12, "Error: A staff member with this ID already exists!", 1);
         ui.waitForKey();
         return;
     }
@@ -284,73 +455,345 @@ static void screenAddEmployee(Company& company, const ConsoleUI& ui) {
         ui.waitForKey();
         return;
     }
-    if (ui.readInt(25, 8, 4, &projCount, 1, 0, 10) == 0) {
-        ui.showMessage(12, "Cancelled.", 1);
+
+    if (roleChoice == 1) {
+        if (ui.readLine(25, 8, 30, deptBuf, static_cast<int>(sizeof(deptBuf)), "General", 0, 10) == 0) {
+            ui.showMessage(12, "Cancelled.", 1);
+            ui.waitForKey();
+            return;
+        }
+        Manager mgr(id, nameBuf, salary, deptBuf);
+        if (company.addManager(mgr) != 0) {
+            ui.showMessage(12, "Manager added successfully!", 0);
+        } else {
+            ui.showMessage(12, "Failed to add manager.", 1);
+        }
         ui.waitForKey();
         return;
     }
 
     Employee emp(id, nameBuf, salary);
-    for (int i = 0; i < projCount; ++i) {
-        ui.drawBanner("ADD EMPLOYEE PROJECTS", company.getCompanyName());
-        ui.gotoxy(4, 5);
-        cout << "Adding Project " << (i + 1) << " of " << projCount << " for " << emp.getName();
-
-        int pid = 0;
-        char pname[100];
-        char ploc[100];
-
-        ui.gotoxy(4, 7); cout << "Project ID        :";
-        ui.gotoxy(4, 8); cout << "Project Name      :";
-        ui.gotoxy(4, 9); cout << "Project Location  :";
-
-        if (ui.readInt(25, 7, 10, &pid, 0, 0, 11) == 0) break;
-        if (ui.readLine(25, 8, 30, pname, static_cast<int>(sizeof(pname)), nullptr, 0, 11) == 0) break;
-        if (ui.readLine(25, 9, 30, ploc, static_cast<int>(sizeof(ploc)), nullptr, 0, 11) == 0) break;
-        emp.add_project(pid, pname, ploc);
+    if (company.addEmployee(emp) == 0) {
+        ui.showMessage(12, "Failed to add employee.", 1);
+        ui.waitForKey();
+        return;
     }
 
-    if (company.addEmployee(emp) != 0) {
-        ui.showMessage(13, "Employee added successfully!", 0);
-    } else {
-        ui.showMessage(13, "Failed to add employee.", 1);
+    if (company.getManagerCount() > 0) {
+        const char* assignOpts[] = { "Assign to a Manager now", "Leave unassigned for now" };
+        if (ui.showMenu("SUPERVISING MANAGER", "Choose whether this employee works under a Manager", assignOpts, 2) == 0) {
+            int mgrIdx = pickStaffIndex(company, ui, "SELECT SUPERVISING MANAGER", 1);
+            if (mgrIdx >= 0) {
+                company.assignEmployeeToManager(id, company.getEmployeeAt(mgrIdx)->getID());
+            }
+        }
     }
+
+    ui.drawBanner("ADD NEW EMPLOYEE", company.getCompanyName());
+    ui.showMessage(6, "Employee added successfully!", 0);
     ui.waitForKey();
 }
 
-// --- Screen 2: Display All Employees & Details ---
+// --- Screen 2: Display Staff Details & Hierarchy ---
 
-static void screenDisplayAll(const Company& company, const ConsoleUI& ui) {
-    while (1) {
-        int idx = pickEmployeeIndex(company, ui, "ALL COMPANY EMPLOYEES");
-        if (idx < 0) break;
+static void printFullHierarchyCard(const Company& company, const Employee* emp) {
+    print_employee(*emp);
 
-        ui.drawBanner("EMPLOYEE DETAILS", company.getCompanyName());
-        ui.gotoxy(2, 5);
-        print_employee(*company.getEmployeeAt(idx));
-        ui.waitForEsc("Press ESC to return to employee list...");
+    if (emp->getManagerID() >= 0) {
+        int supIdx = company.findIndexByID(emp->getManagerID());
+        if (supIdx != -1) {
+            cout << "\n  Reports To: [ID: " << emp->getManagerID() << "] "
+                 << company.getEmployeeAt(supIdx)->getName() << endl;
+        }
+    }
+
+    if (emp->isManager() != 0) {
+        const Manager* mgr = static_cast<const Manager*>(emp);
+
+        cout << "\n  Responsible For Projects (" << mgr->getManagedProjectCount() << "):" << endl;
+        if (mgr->getManagedProjectCount() == 0) {
+            cout << "   (none)" << endl;
+        } else {
+            for (int i = 0; i < mgr->getManagedProjectCount(); ++i) {
+                int pIdx = company.findProjectIndexByID(mgr->getManagedProjectID(i));
+                if (pIdx != -1) {
+                    cout << "   * ";
+                    company.getProjectAt(pIdx)->print();
+                    cout << endl;
+                }
+            }
+        }
+
+        cout << "\n  Direct Reports Working Under Manager (" << mgr->getTeamCount() << "):" << endl;
+        if (mgr->getTeamCount() == 0) {
+            cout << "   (none)" << endl;
+        } else {
+            for (int i = 0; i < mgr->getTeamCount(); ++i) {
+                int subIdx = company.findIndexByID(mgr->getTeamMemberID(i));
+                if (subIdx != -1) {
+                    const Employee* sub = company.getEmployeeAt(subIdx);
+                    cout << "   * [ID: " << sub->getID() << "] " << sub->getName()
+                         << " (Salary: " << sub->getSalary()
+                         << ", Projects: " << sub->get_num_of_projects() << ")" << endl;
+                }
+            }
+        }
     }
 }
 
-// --- Screen 3: Search Employee ---
+static void screenDisplayAll(const Company& company, const ConsoleUI& ui) {
+    while (1) {
+        int idx = pickStaffIndex(company, ui, "ALL COMPANY STAFF & HIERARCHY", 0);
+        if (idx < 0) break;
 
-static void screenSearchEmployee(const Company& company, const ConsoleUI& ui) {
-    const char* options[] = { "Search by Employee ID", "Search by Name (partial)" };
-    int mode = ui.showMenu("SEARCH EMPLOYEE", company.getCompanyName(), options, 2);
+        ui.drawBanner("STAFF DETAILS & HIERARCHY", company.getCompanyName());
+        ui.gotoxy(0, 5);
+        printFullHierarchyCard(company, company.getEmployeeAt(idx));
+        ui.waitForEsc("Press ESC to return to staff list...");
+    }
+}
+
+// --- Screen 3: Manage Company Projects ---
+
+static void screenViewProjectDetails(const Company& company, const ConsoleUI& ui) {
+    while (1) {
+        int pIdx = pickProjectIndex(company, ui, "COMPANY PROJECT CATALOG");
+        if (pIdx < 0) break;
+
+        const Project* p = company.getProjectAt(pIdx);
+        ui.drawBanner("PROJECT DETAILS & TEAM", company.getCompanyName());
+        ui.gotoxy(2, 5);
+        p->print();
+
+        ui.gotoxy(2, 7);
+        if (p->getManagerID() >= 0) {
+            const Manager* mgr = company.getManagerByID(p->getManagerID());
+            cout << "Responsible Manager: " << (mgr ? mgr->getName() : "Unknown")
+                 << " (ID: " << p->getManagerID() << ", Dept: "
+                 << (mgr ? mgr->getDepartment() : "-") << ")";
+        } else {
+            cout << "Responsible Manager: Unassigned";
+        }
+
+        ui.gotoxy(2, 9);
+        cout << "Assigned Team Members (" << p->getMemberCount() << "):";
+        for (int i = 0; i < p->getMemberCount(); ++i) {
+            int eIdx = company.findIndexByID(p->getMemberID(i));
+            ui.gotoxy(4, 10 + i);
+            if (eIdx != -1) {
+                const Employee* emp = company.getEmployeeAt(eIdx);
+                cout << "- [" << emp->getRole() << " ID:" << emp->getID() << "] " << emp->getName();
+            }
+        }
+        ui.waitForEsc("Press ESC to return to project list...");
+    }
+}
+
+static void screenManageProjects(Company& company, const ConsoleUI& ui) {
+    const char* menu[] = {
+        "View All Projects & Assigned Teams",
+        "Create New Company Project",
+        "Assign Responsible Manager to Project",
+        "Assign Employee to Project",
+        "Remove Employee from Project",
+        "Update Project Info & Budget",
+        "Delete Project from Company"
+    };
+
+    while (1) {
+        char sub[96];
+        snprintf(sub, sizeof(sub), "%s | Catalog Projects: %d | Total Assignments: %d",
+                 company.getCompanyName(), company.getProjectCount(), company.getTotalProjects());
+        int choice = ui.showMenu("COMPANY PROJECT MANAGEMENT", sub, menu, 7);
+        if (choice < 0) break;
+
+        if (choice == 0) {
+            screenViewProjectDetails(company, ui);
+        } else if (choice == 1) {
+            ui.drawBanner("CREATE NEW PROJECT", company.getCompanyName());
+            int pid = 0;
+            int budget = 0;
+            char pname[100];
+            char ploc[100];
+
+            ui.gotoxy(4, 5); cout << "Project ID        :";
+            ui.gotoxy(4, 6); cout << "Project Name      :";
+            ui.gotoxy(4, 7); cout << "Project Location  :";
+            ui.gotoxy(4, 8); cout << "Project Budget    :";
+
+            if (ui.readInt(25, 5, 10, &pid, 0, 0, 10) == 0) continue;
+            if (company.findProjectIndexByID(pid) != -1) {
+                ui.showMessage(12, "Error: Project ID already exists!", 1);
+                ui.waitForKey();
+                continue;
+            }
+            if (ui.readLine(25, 6, 30, pname, static_cast<int>(sizeof(pname)), nullptr, 0, 10) == 0 ||
+                pname[0] == '\0') continue;
+            if (ui.readLine(25, 7, 30, ploc, static_cast<int>(sizeof(ploc)), nullptr, 0, 10) == 0) continue;
+            if (ui.readInt(25, 8, 12, &budget, 1, 0, 10) == 0) continue;
+
+            company.addProject(Project(pid, pname, ploc, budget));
+            if (company.getManagerCount() > 0) {
+                const char* q[] = { "Assign a Manager now", "Leave unassigned" };
+                if (ui.showMenu("ASSIGN PROJECT MANAGER", pname, q, 2) == 0) {
+                    int mIdx = pickStaffIndex(company, ui, "PICK RESPONSIBLE MANAGER", 1);
+                    if (mIdx >= 0) {
+                        company.assignProjectManager(pid, company.getEmployeeAt(mIdx)->getID());
+                    }
+                }
+            }
+            ui.drawBanner("CREATE NEW PROJECT", company.getCompanyName());
+            ui.showMessage(6, "Project created in Company catalog!", 0);
+            ui.waitForKey();
+        } else if (choice == 2) {
+            int pIdx = pickProjectIndex(company, ui, "SELECT PROJECT FOR MANAGER");
+            if (pIdx < 0) continue;
+            int mIdx = pickStaffIndex(company, ui, "SELECT RESPONSIBLE MANAGER", 1);
+            if (mIdx < 0) continue;
+
+            int pid = company.getProjectAt(pIdx)->getID();
+            int mid = company.getEmployeeAt(mIdx)->getID();
+            ui.drawBanner("ASSIGN PROJECT MANAGER", company.getCompanyName());
+            if (company.assignProjectManager(pid, mid) != 0) {
+                ui.showMessage(6, "Manager assigned to project!", 0);
+            } else {
+                ui.showMessage(6, "Failed to assign manager.", 1);
+            }
+            ui.waitForKey();
+        } else if (choice == 3) {
+            int pIdx = pickProjectIndex(company, ui, "SELECT PROJECT TO ASSIGN");
+            if (pIdx < 0) continue;
+            int eIdx = pickStaffIndex(company, ui, "SELECT STAFF MEMBER TO ADD", 0);
+            if (eIdx < 0) continue;
+
+            int pid = company.getProjectAt(pIdx)->getID();
+            int eid = company.getEmployeeAt(eIdx)->getID();
+            ui.drawBanner("ASSIGN TO PROJECT", company.getCompanyName());
+            if (company.assignProjectToEmployee(pid, eid) != 0) {
+                ui.showMessage(6, "Staff member assigned to project!", 0);
+            } else {
+                ui.showMessage(6, "Failed to assign staff member.", 1);
+            }
+            ui.waitForKey();
+        } else if (choice == 4) {
+            int pIdx = pickProjectIndex(company, ui, "SELECT PROJECT");
+            if (pIdx < 0) continue;
+            int eIdx = pickStaffIndex(company, ui, "SELECT STAFF TO REMOVE FROM PROJECT", 0);
+            if (eIdx < 0) continue;
+
+            int pid = company.getProjectAt(pIdx)->getID();
+            int eid = company.getEmployeeAt(eIdx)->getID();
+            ui.drawBanner("REMOVE FROM PROJECT", company.getCompanyName());
+            if (company.removeEmployeeFromProject(pid, eid) != 0) {
+                ui.showMessage(6, "Removed from project!", 0);
+            } else {
+                ui.showMessage(6, "That staff member was not on this project.", 1);
+            }
+            ui.waitForKey();
+        } else if (choice == 5) {
+            int pIdx = pickProjectIndex(company, ui, "SELECT PROJECT TO UPDATE");
+            if (pIdx < 0) continue;
+            const Project* p = company.getProjectAt(pIdx);
+            int pid = p->getID();
+            char pname[100];
+            char ploc[100];
+            int budget = p->getBudget();
+
+            ui.drawBanner("UPDATE PROJECT", p->getName());
+            ui.gotoxy(4, 5); cout << "Project Name      :";
+            ui.gotoxy(4, 6); cout << "Project Location  :";
+            ui.gotoxy(4, 7); cout << "Project Budget    :";
+            if (ui.readLine(25, 5, 30, pname, static_cast<int>(sizeof(pname)), p->getName(), 0, 9) != 0 &&
+                ui.readLine(25, 6, 30, ploc, static_cast<int>(sizeof(ploc)), p->getLocation(), 0, 9) != 0 &&
+                ui.readInt(25, 7, 12, &budget, 1, p->getBudget(), 9) != 0) {
+                company.updateProject(pid, pname, ploc, budget);
+                ui.showMessage(11, "Project updated and synced across all staff!", 0);
+                ui.waitForKey();
+            }
+        } else if (choice == 6) {
+            int pIdx = pickProjectIndex(company, ui, "DELETE COMPANY PROJECT");
+            if (pIdx < 0) continue;
+            int pid = company.getProjectAt(pIdx)->getID();
+            const char* confirm[] = { "No, keep project", "Yes, delete project" };
+            if (ui.showMenu("CONFIRM PROJECT DELETION", company.getProjectAt(pIdx)->getName(), confirm, 2) == 1) {
+                ui.drawBanner("DELETE PROJECT", company.getCompanyName());
+                if (company.removeProjectByID(pid) != 0) {
+                    ui.showMessage(6, "Project deleted and detached from manager & staff.", 0);
+                } else {
+                    ui.showMessage(6, "Failed to delete project.", 1);
+                }
+                ui.waitForKey();
+            }
+        }
+    }
+}
+
+// --- Screen 4: Manage Teams (Managers & Subordinates) ---
+
+static void screenManageTeams(Company& company, const ConsoleUI& ui) {
+    const char* opts[] = {
+        "View Manager's Team & Managed Projects",
+        "Assign Employee Under a Manager",
+        "Unassign Employee from Manager"
+    };
+
+    while (1) {
+        int choice = ui.showMenu("TEAM & MANAGER HIERARCHY", company.getCompanyName(), opts, 3);
+        if (choice < 0) break;
+
+        if (choice == 0) {
+            int mIdx = pickStaffIndex(company, ui, "SELECT MANAGER TO VIEW", 1);
+            if (mIdx < 0) continue;
+            ui.drawBanner("MANAGER TEAM & PROJECTS", company.getCompanyName());
+            ui.gotoxy(0, 5);
+            printFullHierarchyCard(company, company.getEmployeeAt(mIdx));
+            ui.waitForEsc();
+        } else if (choice == 1) {
+            int eIdx = pickStaffIndex(company, ui, "SELECT STAFF MEMBER TO ASSIGN", 0);
+            if (eIdx < 0) continue;
+            int mIdx = pickStaffIndex(company, ui, "SELECT SUPERVISING MANAGER", 1);
+            if (mIdx < 0) continue;
+
+            int eid = company.getEmployeeAt(eIdx)->getID();
+            int mid = company.getEmployeeAt(mIdx)->getID();
+            ui.drawBanner("ASSIGN TO MANAGER", company.getCompanyName());
+            if (company.assignEmployeeToManager(eid, mid) != 0) {
+                ui.showMessage(6, "Employee assigned under Manager!", 0);
+            } else {
+                ui.showMessage(6, "Cannot assign (e.g., cannot report to self).", 1);
+            }
+            ui.waitForKey();
+        } else if (choice == 2) {
+            int eIdx = pickStaffIndex(company, ui, "SELECT STAFF MEMBER TO UNASSIGN", 0);
+            if (eIdx < 0) continue;
+            int eid = company.getEmployeeAt(eIdx)->getID();
+            ui.drawBanner("UNASSIGN FROM MANAGER", company.getCompanyName());
+            company.unassignEmployeeFromManager(eid);
+            ui.showMessage(6, "Manager link cleared.", 0);
+            ui.waitForKey();
+        }
+    }
+}
+
+// --- Screen 5: Search Staff ---
+
+static void screenSearchStaff(const Company& company, const ConsoleUI& ui) {
+    const char* options[] = { "Search by Staff ID", "Search by Name (partial)" };
+    int mode = ui.showMenu("SEARCH STAFF", company.getCompanyName(), options, 2);
     if (mode < 0) return;
 
     ui.drawBanner("SEARCH RESULTS", company.getCompanyName());
     if (mode == 0) {
         int id = 0;
-        ui.gotoxy(4, 5); cout << "Enter Employee ID :";
+        ui.gotoxy(4, 5); cout << "Enter Staff ID    :";
         if (ui.readInt(25, 5, 10, &id, 0, 0, 7) == 0) return;
 
         int idx = company.findIndexByID(id);
         if (idx == -1) {
-            ui.showMessage(9, "No employee found with that ID.", 1);
+            ui.showMessage(9, "No staff member found with that ID.", 1);
         } else {
-            ui.gotoxy(2, 9);
-            print_employee(*company.getEmployeeAt(idx));
+            ui.gotoxy(0, 9);
+            printFullHierarchyCard(company, company.getEmployeeAt(idx));
         }
     } else {
         char query[64];
@@ -372,16 +815,16 @@ static void screenSearchEmployee(const Company& company, const ConsoleUI& ui) {
             start = idx + 1;
         }
         if (foundCount == 0) {
-            ui.showMessage(9, "No matching employees found.", 1);
+            ui.showMessage(9, "No matching staff members found.", 1);
         }
     }
     ui.waitForEsc();
 }
 
-// --- Screen 4: Modify Employee & Projects ---
+// --- Screen 6: Modify Staff ---
 
-static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
-    int idx = pickEmployeeIndex(company, ui, "MODIFY EMPLOYEE");
+static void screenModifyStaff(Company& company, const ConsoleUI& ui) {
+    int idx = pickStaffIndex(company, ui, "MODIFY STAFF MEMBER", 0);
     if (idx < 0) return;
 
     int empId = company.getEmployeeAt(idx)->getID();
@@ -390,8 +833,7 @@ static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
         "Give Salary Bonus (+ operator)",
         "Increment Salary (++ operator)",
         "Add Prefix / Suffix to Name (+ operator)",
-        "Add New Project",
-        "Edit Existing Project"
+        "Edit Department (Managers only)"
     };
 
     while (1) {
@@ -399,12 +841,13 @@ static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
         if (emp == nullptr) break;
 
         char sub[96];
-        snprintf(sub, sizeof(sub), "Editing [ID:%d] %s | Salary: %d | Projects: %d",
-                 emp->getID(), emp->getName(), emp->getSalary(), emp->get_num_of_projects());
-        int act = ui.showMenu("MODIFY EMPLOYEE", sub, actions, 6);
+        snprintf(sub, sizeof(sub), "[%s ID:%d] %s | Salary: %d | Projects: %d",
+                 emp->getRole(), emp->getID(), emp->getName(),
+                 emp->getSalary(), emp->get_num_of_projects());
+        int act = ui.showMenu("MODIFY STAFF MEMBER", sub, actions, 5);
         if (act < 0) break;
 
-        ui.drawBanner("MODIFY EMPLOYEE", sub);
+        ui.drawBanner("MODIFY STAFF MEMBER", sub);
         if (act == 0) {
             char nameBuf[100];
             int sal = emp->getSalary();
@@ -413,7 +856,7 @@ static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
             if (ui.readLine(25, 5, 30, nameBuf, static_cast<int>(sizeof(nameBuf)), emp->getName(), 0, 8) != 0 &&
                 ui.readInt(25, 6, 10, &sal, 1, emp->getSalary(), 8) != 0) {
                 company.updateEmployee(empId, nameBuf, sal);
-                ui.showMessage(10, "Employee updated!", 0);
+                ui.showMessage(10, "Staff member updated!", 0);
             } else {
                 ui.showMessage(10, "Cancelled.", 1);
             }
@@ -441,42 +884,15 @@ static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
                 }
             }
         } else if (act == 4) {
-            int pid = 0;
-            char pname[100];
-            char ploc[100];
-            ui.gotoxy(4, 5); cout << "Project ID        :";
-            ui.gotoxy(4, 6); cout << "Project Name      :";
-            ui.gotoxy(4, 7); cout << "Project Location  :";
-            if (ui.readInt(25, 5, 10, &pid, 0, 0, 9) != 0 &&
-                ui.readLine(25, 6, 30, pname, static_cast<int>(sizeof(pname)), nullptr, 0, 9) != 0 &&
-                ui.readLine(25, 7, 30, ploc, static_cast<int>(sizeof(ploc)), nullptr, 0, 9) != 0) {
-                company.addProjectToEmployee(empId, pid, pname, ploc);
-                ui.showMessage(11, "Project added!", 0);
-            }
-        } else if (act == 5) {
-            int pCount = emp->get_num_of_projects();
-            if (pCount <= 0) {
-                ui.showMessage(6, "This employee has no projects to edit.", 1);
+            const Manager* mgr = company.getManagerByID(empId);
+            if (mgr == nullptr) {
+                ui.showMessage(6, "Only Managers have a department.", 1);
             } else {
-                int pIndex = 0;
-                ui.gotoxy(4, 5);
-                cout << "Project # (1-" << pCount << ")    :";
-                if (ui.readInt(25, 5, 4, &pIndex, 1, 1, 10) != 0 && pIndex >= 1 && pIndex <= pCount) {
-                    --pIndex;
-                    int pid = emp->get_project_id(pIndex);
-                    char pname[100];
-                    char ploc[100];
-                    ui.gotoxy(4, 6); cout << "Project ID        :";
-                    ui.gotoxy(4, 7); cout << "Project Name      :";
-                    ui.gotoxy(4, 8); cout << "Project Location  :";
-                    if (ui.readInt(25, 6, 10, &pid, 1, pid, 10) != 0 &&
-                        ui.readLine(25, 7, 30, pname, static_cast<int>(sizeof(pname)), emp->get_project_name(pIndex), 0, 10) != 0 &&
-                        ui.readLine(25, 8, 30, ploc, static_cast<int>(sizeof(ploc)), emp->get_project_location(pIndex), 0, 10) != 0) {
-                        company.updateEmployeeProject(empId, pIndex, pid, pname, ploc);
-                        ui.showMessage(12, "Project updated!", 0);
-                    }
-                } else {
-                    ui.showMessage(12, "Invalid project number.", 1);
+                char deptBuf[80];
+                ui.gotoxy(4, 5); cout << "New Department    :";
+                if (ui.readLine(25, 5, 30, deptBuf, static_cast<int>(sizeof(deptBuf)), mgr->getDepartment(), 0, 7) != 0) {
+                    company.updateManagerDepartment(empId, deptBuf);
+                    ui.showMessage(9, "Department updated!", 0);
                 }
             }
         }
@@ -484,61 +900,72 @@ static void screenModifyEmployee(Company& company, const ConsoleUI& ui) {
     }
 }
 
-// --- Screen 5: Remove Employee ---
+// --- Screen 7: Remove Staff Member ---
 
-static void screenRemoveEmployee(Company& company, const ConsoleUI& ui) {
-    int idx = pickEmployeeIndex(company, ui, "REMOVE EMPLOYEE");
+static void screenRemoveStaff(Company& company, const ConsoleUI& ui) {
+    int idx = pickStaffIndex(company, ui, "REMOVE STAFF MEMBER", 0);
     if (idx < 0) return;
 
     const Employee* emp = company.getEmployeeAt(idx);
     int empId = emp->getID();
     char prompt[96];
-    snprintf(prompt, sizeof(prompt), "Delete [ID:%d] %s?", empId, emp->getName());
+    snprintf(prompt, sizeof(prompt), "Delete [%s ID:%d] %s?", emp->getRole(), empId, emp->getName());
 
-    const char* confirm[] = { "No, keep employee", "Yes, remove employee" };
-    int ans = ui.showMenu("CONFIRM REMOVAL", prompt, confirm, 2);
-    if (ans == 1) {
-        ui.drawBanner("REMOVE EMPLOYEE", company.getCompanyName());
+    const char* confirm[] = { "No, keep staff member", "Yes, remove staff member" };
+    if (ui.showMenu("CONFIRM REMOVAL", prompt, confirm, 2) == 1) {
+        ui.drawBanner("REMOVE STAFF MEMBER", company.getCompanyName());
         if (company.removeEmployeeByID(empId) != 0) {
-            ui.showMessage(6, "Employee removed successfully.", 0);
+            ui.showMessage(6, "Removed and cleaned up all project/team references.", 0);
         } else {
-            ui.showMessage(6, "Failed to remove employee.", 1);
+            ui.showMessage(6, "Failed to remove staff member.", 1);
         }
         ui.waitForKey();
     }
 }
 
-// --- Screen 6: Company Analytics & Employee Comparison ---
+// --- Screen 8: Analytics, Compare & Unit Tests ---
 
-static void screenAnalytics(const Company& company, const ConsoleUI& ui) {
-    ui.drawBanner("COMPANY ANALYTICS & COMPARISON", company.getCompanyName());
+static void screenAnalyticsAndTests(const Company& company, const ConsoleUI& ui) {
+    const char* menu[] = {
+        "Company Summary & Top Performer",
+        "Compare Two Staff (>, <, ==, +)",
+        "Run Automated Unit Tests"
+    };
 
-    ui.gotoxy(4, 5);
-    cout << "Total Employees : " << company.getEmployeeCount();
-    ui.gotoxy(4, 6);
-    cout << "Total Payroll   : " << company.getTotalPayroll();
-    ui.gotoxy(4, 7);
-    cout << "Total Projects  : " << company.getTotalProjects();
+    while (1) {
+        int ch = ui.showMenu("ANALYTICS, COMPARE & TESTS", company.getCompanyName(), menu, 3);
+        if (ch < 0) break;
 
-    int topIdx = company.getTopPerformerIndex();
-    ui.drawDivider(9);
-    if (topIdx != -1) {
-        ui.gotoxy(4, 10);
-        ui.setColor(ConsoleUI::CLR_HEADER);
-        cout << "Top Performer (via Employee operator>):";
-        ui.resetColor();
-        ui.gotoxy(2, 11);
-        print_employee(*company.getEmployeeAt(topIdx));
-    } else {
-        ui.showMessage(10, "No employees available for analytics.", 1);
-    }
+        if (ch == 0) {
+            ui.drawBanner("COMPANY ANALYTICS", company.getCompanyName());
+            ui.gotoxy(4, 5); cout << "Total Staff       : " << company.getEmployeeCount()
+                                   << " (Managers: " << company.getManagerCount() << ")";
+            ui.gotoxy(4, 6); cout << "Total Payroll     : " << company.getTotalPayroll();
+            ui.gotoxy(4, 7); cout << "Catalog Projects  : " << company.getProjectCount()
+                                   << " (Staff Assignments: " << company.getTotalProjects() << ")";
 
-    if (company.getEmployeeCount() >= 2) {
-        const char* opts[] = { "Return to Main Menu", "Compare Two Employees (>, <, ==, +)" };
-        ui.waitForKey("Press any key for comparison options...");
-        if (ui.showMenu("EMPLOYEE COMPARISON", company.getCompanyName(), opts, 2) == 1) {
-            int i1 = pickEmployeeIndex(company, ui, "PICK FIRST EMPLOYEE");
-            int i2 = (i1 >= 0) ? pickEmployeeIndex(company, ui, "PICK SECOND EMPLOYEE") : -1;
+            int topIdx = company.getTopPerformerIndex();
+            ui.drawDivider(9);
+            if (topIdx != -1) {
+                ui.gotoxy(4, 10);
+                ui.setColor(ConsoleUI::CLR_HEADER);
+                cout << "Top Performer (via Employee operator>):";
+                ui.resetColor();
+                ui.gotoxy(0, 11);
+                print_employee(*company.getEmployeeAt(topIdx));
+            } else {
+                ui.showMessage(10, "No staff available for analytics.", 1);
+            }
+            ui.waitForEsc();
+        } else if (ch == 1) {
+            if (company.getEmployeeCount() < 2) {
+                ui.drawBanner("STAFF COMPARISON", company.getCompanyName());
+                ui.showMessage(6, "Need at least 2 staff members to compare.", 1);
+                ui.waitForEsc();
+                continue;
+            }
+            int i1 = pickStaffIndex(company, ui, "PICK FIRST STAFF MEMBER", 0);
+            int i2 = (i1 >= 0) ? pickStaffIndex(company, ui, "PICK SECOND STAFF MEMBER", 0) : -1;
             if (i1 >= 0 && i2 >= 0) {
                 const Employee* a = company.getEmployeeAt(i1);
                 const Employee* b = company.getEmployeeAt(i2);
@@ -548,7 +975,7 @@ static void screenAnalytics(const Company& company, const ConsoleUI& ui) {
                 ui.gotoxy(4, 5); cout << a->getName() << " vs " << b->getName();
                 ui.gotoxy(4, 7);
                 if ((*a == *b) != 0) {
-                    cout << "Result: Both records are IDENTICAL (operator==).";
+                    cout << "Result: Records have equal ID, name, salary & projects (==).";
                 } else if ((*a > *b) != 0) {
                     cout << "Winner (operator>): " << a->getName() << " (higher salary / projects)";
                 } else if ((*b > *a) != 0) {
@@ -561,19 +988,13 @@ static void screenAnalytics(const Company& company, const ConsoleUI& ui) {
                 delete[] joined;
                 ui.waitForEsc();
             }
+        } else if (ch == 2) {
+            ui.drawBanner("AUTOMATED UNIT TESTS", "Verifying Project, Employee, Manager & Company");
+            ui.gotoxy(0, 5);
+            run_all_tests();
+            ui.waitForEsc();
         }
-    } else {
-        ui.waitForEsc();
     }
-}
-
-// --- Screen 7: Run Automated Unit Tests ---
-
-static void screenRunTests(const ConsoleUI& ui) {
-    ui.drawBanner("AUTOMATED UNIT TESTS", "Verifying Employee & Company classes");
-    ui.gotoxy(0, 5);
-    run_all_tests();
-    ui.waitForEsc();
 }
 
 // --- Main Entry Point ---
@@ -588,24 +1009,26 @@ int main(int argc, char* argv[]) {
     company.seedSampleData();
 
     const char* menuItems[] = {
-        "Add New Employee",
-        "Display All Employees & Projects",
-        "Search Employee (ID / Name)",
-        "Modify Employee / Manage Projects",
-        "Remove Employee",
-        "Company Analytics & Compare",
-        "Run Automated Unit Tests",
+        "Add Staff (Employee / Manager)",
+        "Display All Staff & Hierarchy",
+        "Manage Projects (Company Catalog)",
+        "Manage Teams (Managers & Subordinates)",
+        "Search Staff (ID / Name)",
+        "Modify Staff (Info / Bonus / Dept)",
+        "Remove Staff Member",
+        "Analytics, Compare & Unit Tests",
         "Exit"
     };
 
     while (1) {
         char subtitle[96];
-        snprintf(subtitle, sizeof(subtitle), "%s | Employees: %d | Payroll: %d | Projects: %d",
+        snprintf(subtitle, sizeof(subtitle), "%s | Staff:%d (Mgr:%d) | Projects:%d | Payroll:%d",
                  company.getCompanyName(), company.getEmployeeCount(),
-                 company.getTotalPayroll(), company.getTotalProjects());
+                 company.getManagerCount(), company.getProjectCount(),
+                 company.getTotalPayroll());
 
-        int choice = ui.showMenu("COMPANY HR MANAGEMENT SYSTEM", subtitle, menuItems, 8);
-        if (choice == -1 || choice == 7) {
+        int choice = ui.showMenu("COMPANY HR MANAGEMENT SYSTEM", subtitle, menuItems, 9);
+        if (choice == -1 || choice == 8) {
             ui.drawBanner("GOODBYE", company.getCompanyName());
             ui.showMessage(5, "Exiting Company HR Management System.", 0);
             ui.gotoxy(0, 8);
@@ -613,13 +1036,14 @@ int main(int argc, char* argv[]) {
         }
 
         switch (choice) {
-            case 0: screenAddEmployee(company, ui); break;
+            case 0: screenAddStaff(company, ui); break;
             case 1: screenDisplayAll(company, ui); break;
-            case 2: screenSearchEmployee(company, ui); break;
-            case 3: screenModifyEmployee(company, ui); break;
-            case 4: screenRemoveEmployee(company, ui); break;
-            case 5: screenAnalytics(company, ui); break;
-            case 6: screenRunTests(ui); break;
+            case 2: screenManageProjects(company, ui); break;
+            case 3: screenManageTeams(company, ui); break;
+            case 4: screenSearchStaff(company, ui); break;
+            case 5: screenModifyStaff(company, ui); break;
+            case 6: screenRemoveStaff(company, ui); break;
+            case 7: screenAnalyticsAndTests(company, ui); break;
             default: break;
         }
     }

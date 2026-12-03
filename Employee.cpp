@@ -28,78 +28,13 @@ static char* concat_cstr(const char* left, const char* right) {
     return dst;
 }
 
-// --- Nested Employee::projects methods (manages its own dynamic memory) ---
-
-Employee::projects::projects() {
-    this->ID = 0;
-    this->name = copy_cstr("");
-    this->location = copy_cstr("");
-}
-
-Employee::projects::projects(int id, const char* name, const char* location) {
-    this->ID = id;
-    this->name = copy_cstr(name);
-    this->location = copy_cstr(location);
-}
-
-Employee::projects::projects(const projects& other) {
-    this->ID = other.ID;
-    this->name = copy_cstr(other.name);
-    this->location = copy_cstr(other.location);
-}
-
-Employee::projects& Employee::projects::operator=(const projects& other) {
-    if (this == &other) return *this;
-
-    // Allocate new buffers before releasing old ones (exception-safe)
-    char* new_name = copy_cstr(other.name);
-    char* new_loc = copy_cstr(other.location);
-    delete[] this->name;
-    delete[] this->location;
-
-    this->ID = other.ID;
-    this->name = new_name;
-    this->location = new_loc;
-    return *this;
-}
-
-Employee::projects::~projects() {
-    delete[] this->name;
-    delete[] this->location;
-    this->name = nullptr;
-    this->location = nullptr;
-}
-
-int Employee::projects::operator==(const projects& other) const {
-    return (this->ID == other.ID &&
-            strcmp(this->name, other.name) == 0 &&
-            strcmp(this->location, other.location) == 0) ? 1 : 0;
-}
-
-void Employee::projects::set(int id, const char* name, const char* location) {
-    char* new_name = copy_cstr(name);
-    char* new_loc = copy_cstr(location);
-    delete[] this->name;
-    delete[] this->location;
-
-    this->ID = id;
-    this->name = new_name;
-    this->location = new_loc;
-}
-
-void Employee::projects::print() const {
-    cout << "[ID: " << this->ID
-         << ", Name: " << (this->name ? this->name : "")
-         << ", Location: " << (this->location ? this->location : "")
-         << "]";
-}
-
-// --- Constructors & Destructor (Rule of Three) ---
+// --- Constructors & Virtual Destructor (Rule of Three) ---
 
 Employee::Employee() {
     this->ID = 0;
     this->name = copy_cstr("");
     this->salary = 0;
+    this->managerID = -1;
     this->proj = nullptr;
     this->num_of_projects = 0;
 }
@@ -108,6 +43,7 @@ Employee::Employee(int ID, const char name[], int salary) {
     this->ID = ID;
     this->name = copy_cstr(name);
     this->salary = salary;
+    this->managerID = -1;
     this->proj = nullptr;
     this->num_of_projects = 0;
 }
@@ -116,12 +52,13 @@ Employee::Employee(const Employee& employee) {
     this->ID = employee.ID;
     this->name = copy_cstr(employee.name);
     this->salary = employee.salary;
+    this->managerID = employee.managerID;
     this->num_of_projects = employee.num_of_projects;
 
     if (employee.num_of_projects > 0 && employee.proj != nullptr) {
-        this->proj = new projects[employee.num_of_projects];
+        this->proj = new Project[employee.num_of_projects];
         for (int i = 0; i < employee.num_of_projects; ++i) {
-            this->proj[i] = employee.proj[i]; // Deep copy via projects::operator=
+            this->proj[i] = employee.proj[i]; // Deep copy via Project::operator=
         }
     } else {
         this->proj = nullptr;
@@ -131,9 +68,34 @@ Employee::Employee(const Employee& employee) {
 Employee::~Employee() {
     delete[] this->name;
     this->name = nullptr;
-    delete[] this->proj; // Automatically invokes ~projects() for every element
+    delete[] this->proj; // Automatically invokes ~Project() for every element
     this->proj = nullptr;
     this->num_of_projects = 0;
+}
+
+// --- Polymorphic Interface ---
+
+Employee* Employee::clone() const {
+    return new Employee(*this);
+}
+
+const char* Employee::getRole() const {
+    return "Employee";
+}
+
+int Employee::isManager() const {
+    return 0;
+}
+
+void Employee::printDetails() const {
+    cout << "[" << getRole() << "] ID : " << this->ID
+         << " | Name : " << this->name
+         << " | Salary : " << this->salary;
+    if (this->managerID >= 0) {
+        cout << " | Manager ID : " << this->managerID;
+    }
+    cout << " | Projects : " << this->num_of_projects << endl;
+    print_projects();
 }
 
 // --- Employee Getters ---
@@ -150,6 +112,10 @@ int Employee::getSalary() const {
     return this->salary;
 }
 
+int Employee::getManagerID() const {
+    return this->managerID;
+}
+
 int Employee::get_num_of_projects() const {
     return this->num_of_projects;
 }
@@ -158,17 +124,22 @@ int Employee::get_num_of_projects() const {
 
 int Employee::get_project_id(int index) const {
     if (this->proj == nullptr || index < 0 || index >= this->num_of_projects) return -1;
-    return this->proj[index].ID;
+    return this->proj[index].getID();
 }
 
 const char* Employee::get_project_name(int index) const {
     if (this->proj == nullptr || index < 0 || index >= this->num_of_projects) return "";
-    return this->proj[index].name;
+    return this->proj[index].getName();
 }
 
 const char* Employee::get_project_location(int index) const {
     if (this->proj == nullptr || index < 0 || index >= this->num_of_projects) return "";
-    return this->proj[index].location;
+    return this->proj[index].getLocation();
+}
+
+int Employee::get_project_budget(int index) const {
+    if (this->proj == nullptr || index < 0 || index >= this->num_of_projects) return 0;
+    return this->proj[index].getBudget();
 }
 
 // --- Employee & Project Setters ---
@@ -187,6 +158,10 @@ void Employee::setSalary(int salary) {
     this->salary = salary;
 }
 
+void Employee::setManagerID(int mgrId) {
+    this->managerID = mgrId;
+}
+
 void Employee::set_num_of_projects(int num_of_projects) {
     if (num_of_projects <= 0) {
         delete[] this->proj;
@@ -197,7 +172,7 @@ void Employee::set_num_of_projects(int num_of_projects) {
     if (num_of_projects == this->num_of_projects) return;
 
     // Preserve existing projects up to the new size
-    projects* new_proj = new projects[num_of_projects];
+    Project* new_proj = new Project[num_of_projects];
     int keep = (this->num_of_projects < num_of_projects) ? this->num_of_projects : num_of_projects;
     for (int i = 0; i < keep; ++i) {
         new_proj[i] = this->proj[i];
@@ -208,15 +183,61 @@ void Employee::set_num_of_projects(int num_of_projects) {
     this->num_of_projects = num_of_projects;
 }
 
-void Employee::set_project(int index, int id, const char* name, const char* location) {
+void Employee::set_project(int index, int id, const char* name, const char* location, int budget) {
     if (this->proj == nullptr || index < 0 || index >= this->num_of_projects) return;
-    this->proj[index].set(id, name, location);
+    this->proj[index].set(id, name, location, budget);
 }
 
-void Employee::add_project(int id, const char* name, const char* location) {
+void Employee::add_project(int id, const char* name, const char* location, int budget) {
     int new_index = this->num_of_projects;
     set_num_of_projects(new_index + 1);
-    set_project(new_index, id, name, location);
+    set_project(new_index, id, name, location, budget);
+}
+
+// --- Project Sync Helpers ---
+
+int Employee::has_project(int projId) const {
+    for (int i = 0; i < this->num_of_projects; ++i) {
+        if (this->proj[i].getID() == projId) return 1;
+    }
+    return 0;
+}
+
+int Employee::remove_project_by_id(int projId) {
+    for (int i = 0; i < this->num_of_projects; ++i) {
+        if (this->proj[i].getID() == projId) {
+            int newCount = this->num_of_projects - 1;
+            if (newCount <= 0) {
+                delete[] this->proj;
+                this->proj = nullptr;
+                this->num_of_projects = 0;
+            } else {
+                Project* next = new Project[newCount];
+                int dst = 0;
+                for (int j = 0; j < this->num_of_projects; ++j) {
+                    if (j != i) {
+                        next[dst] = this->proj[j];
+                        ++dst;
+                    }
+                }
+                delete[] this->proj;
+                this->proj = next;
+                this->num_of_projects = newCount;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int Employee::update_project_by_id(int projId, const char* name, const char* location, int budget) {
+    for (int i = 0; i < this->num_of_projects; ++i) {
+        if (this->proj[i].getID() == projId) {
+            this->proj[i].set(projId, name, location, budget);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 void Employee::print_projects() const {
@@ -233,9 +254,9 @@ Employee& Employee::operator=(const Employee& other) {
     if (this == &other) return *this;
 
     char* new_name = copy_cstr(other.name);
-    projects* new_proj = nullptr;
+    Project* new_proj = nullptr;
     if (other.num_of_projects > 0 && other.proj != nullptr) {
-        new_proj = new projects[other.num_of_projects];
+        new_proj = new Project[other.num_of_projects];
         for (int i = 0; i < other.num_of_projects; ++i) {
             new_proj[i] = other.proj[i];
         }
@@ -247,6 +268,7 @@ Employee& Employee::operator=(const Employee& other) {
     this->ID = other.ID;
     this->name = new_name;
     this->salary = other.salary;
+    this->managerID = other.managerID;
     this->proj = new_proj;
     this->num_of_projects = other.num_of_projects;
     return *this;
@@ -361,7 +383,7 @@ Employee fill_employee(Employee emp) {
     emp.setID(id);
 
     cout << "Enter Employee Name: ";
-    cin.ignore(1000, '\n'); // Clear remaining newline/spaces before getline
+    cin.ignore(1000, '\n');
     cin.getline(buffer, sizeof(buffer));
     emp.setName(buffer);
 
@@ -401,9 +423,5 @@ int total_salaries(const int* salaries, int size) {
 }
 
 void print_employee(const Employee& emp) {
-    cout << "ID : " << emp.getID()
-         << " | Name : " << emp.getName()
-         << " | Salary : " << emp.getSalary()
-         << " | Projects : " << emp.get_num_of_projects() << endl;
-    emp.print_projects();
+    emp.printDetails();
 }
