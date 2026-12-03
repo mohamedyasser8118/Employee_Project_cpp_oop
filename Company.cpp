@@ -15,6 +15,18 @@ static char* dup_cstr(const char* src) {
     return dst;
 }
 
+static int equals_case_insensitive(const char* a, const char* b) {
+    if (a == nullptr || b == nullptr) return 0;
+    while (*a != '\0' && *b != '\0') {
+        char ca = static_cast<char>(tolower(static_cast<unsigned char>(*a)));
+        char cb = static_cast<char>(tolower(static_cast<unsigned char>(*b)));
+        if (ca != cb) return 0;
+        ++a;
+        ++b;
+    }
+    return (*a == '\0' && *b == '\0') ? 1 : 0;
+}
+
 static int contains_case_insensitive(const char* haystack, const char* needle) {
     if (haystack == nullptr || needle == nullptr || needle[0] == '\0') return 0;
 
@@ -63,21 +75,38 @@ void Company::resizeProjects(int newCapacity) {
     this->projectCapacity = newCapacity;
 }
 
+void Company::resizeDepartments(int newCapacity) {
+    if (newCapacity <= this->departmentCapacity) return;
+
+    Department* next = new Department[newCapacity];
+    for (int i = 0; i < this->departmentCount; ++i) {
+        next[i] = this->departments[i];
+    }
+    delete[] this->departments;
+    this->departments = next;
+    this->departmentCapacity = newCapacity;
+}
+
 // --- Constructors & Destructor (Rule of Three) ---
 
 Company::Company(const char* name) {
     this->companyName = dup_cstr(name);
-    this->capacity = 4;
+    this->capacity = 8;
     this->count = 0;
     this->staff = new Employee*[this->capacity];
 
     this->projectCapacity = 4;
     this->projectCount = 0;
     this->projects = new Project[this->projectCapacity];
+
+    this->departmentCapacity = 4;
+    this->departmentCount = 0;
+    this->departments = new Department[this->departmentCapacity];
 }
 
 Company::Company(const Company& other) {
     this->companyName = dup_cstr(other.companyName);
+
     this->capacity = (other.capacity > 0) ? other.capacity : 4;
     this->count = other.count;
     this->staff = new Employee*[this->capacity];
@@ -90,6 +119,13 @@ Company::Company(const Company& other) {
     this->projects = new Project[this->projectCapacity];
     for (int i = 0; i < this->projectCount; ++i) {
         this->projects[i] = other.projects[i];
+    }
+
+    this->departmentCapacity = (other.departmentCapacity > 0) ? other.departmentCapacity : 4;
+    this->departmentCount = other.departmentCount;
+    this->departments = new Department[this->departmentCapacity];
+    for (int i = 0; i < this->departmentCount; ++i) {
+        this->departments[i] = other.departments[i];
     }
 }
 
@@ -110,11 +146,18 @@ Company& Company::operator=(const Company& other) {
         newProjects[i] = other.projects[i];
     }
 
+    int newDeptCap = (other.departmentCapacity > 0) ? other.departmentCapacity : 4;
+    Department* newDepts = new Department[newDeptCap];
+    for (int i = 0; i < other.departmentCount; ++i) {
+        newDepts[i] = other.departments[i];
+    }
+
     for (int i = 0; i < this->count; ++i) {
         delete this->staff[i];
     }
     delete[] this->staff;
     delete[] this->projects;
+    delete[] this->departments;
     delete[] this->companyName;
 
     this->companyName = newName;
@@ -124,6 +167,9 @@ Company& Company::operator=(const Company& other) {
     this->projects = newProjects;
     this->projectCount = other.projectCount;
     this->projectCapacity = newProjCap;
+    this->departments = newDepts;
+    this->departmentCount = other.departmentCount;
+    this->departmentCapacity = newDeptCap;
     return *this;
 }
 
@@ -143,6 +189,11 @@ Company::~Company() {
     this->projects = nullptr;
     this->projectCount = 0;
     this->projectCapacity = 0;
+
+    delete[] this->departments;
+    this->departments = nullptr;
+    this->departmentCount = 0;
+    this->departmentCapacity = 0;
 }
 
 // --- Company Metadata ---
@@ -165,6 +216,27 @@ int Company::getManagerCount() const {
     int total = 0;
     for (int i = 0; i < this->count; ++i) {
         if (this->staff[i]->isManager() != 0) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+int Company::getProjectManagerCount() const {
+    int total = 0;
+    for (int i = 0; i < this->count; ++i) {
+        if (this->staff[i]->isProjectManager() != 0) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+int Company::getStaffCountByRole(const char* role) const {
+    if (role == nullptr) return 0;
+    int total = 0;
+    for (int i = 0; i < this->count; ++i) {
+        if (equals_case_insensitive(this->staff[i]->getRole(), role) != 0) {
             ++total;
         }
     }
@@ -195,6 +267,18 @@ Manager* Company::getManagerByID(int id) {
     return static_cast<Manager*>(this->staff[idx]);
 }
 
+const ProjectManager* Company::getProjectManagerByID(int id) const {
+    int idx = findIndexByID(id);
+    if (idx == -1 || this->staff[idx]->isProjectManager() == 0) return nullptr;
+    return static_cast<const ProjectManager*>(this->staff[idx]);
+}
+
+ProjectManager* Company::getProjectManagerByID(int id) {
+    int idx = findIndexByID(id);
+    if (idx == -1 || this->staff[idx]->isProjectManager() == 0) return nullptr;
+    return static_cast<ProjectManager*>(this->staff[idx]);
+}
+
 int Company::findIndexByID(int id) const {
     for (int i = 0; i < this->count; ++i) {
         if (this->staff[i]->getID() == id) {
@@ -223,7 +307,7 @@ int Company::addEmployee(const Employee& emp) {
     if (this->count >= this->capacity) {
         resizeStaff(this->capacity * 2);
     }
-    this->staff[this->count] = emp.clone(); // Preserves Manager or Employee dynamic type
+    this->staff[this->count] = emp.clone(); // Preserves exact derived role
     ++this->count;
     return 1;
 }
@@ -232,11 +316,21 @@ int Company::addManager(const Manager& mgr) {
     return addEmployee(mgr);
 }
 
+int Company::addStaffToPartition(const Employee& emp) {
+    if (addEmployee(emp) == 0) return 0;
+
+    int dIdx = findDepartmentIndexByRole(emp.getRole());
+    if (dIdx != -1) {
+        assignEmployeeToDepartment(emp.getID(), this->departments[dIdx].getID());
+    }
+    return 1;
+}
+
 int Company::removeEmployeeByID(int id) {
     int idx = findIndexByID(id);
     if (idx == -1) return 0;
 
-    // 1. If this person had a supervising Manager, remove them from that Manager's team
+    // 1. Detach from supervising Manager if assigned
     int supId = this->staff[idx]->getManagerID();
     if (supId >= 0) {
         Manager* sup = getManagerByID(supId);
@@ -245,7 +339,7 @@ int Company::removeEmployeeByID(int id) {
         }
     }
 
-    // 2. If this person is a Manager, clear references from subordinates and managed projects
+    // 2. If Manager, clear managerID from subordinates and managed projects
     if (this->staff[idx]->isManager() != 0) {
         for (int i = 0; i < this->count; ++i) {
             if (i != idx && this->staff[i]->getManagerID() == id) {
@@ -259,12 +353,20 @@ int Company::removeEmployeeByID(int id) {
         }
     }
 
-    // 3. Remove this person from all Company project member lists
+    // 3. Remove from all Project member lists
     for (int p = 0; p < this->projectCount; ++p) {
         this->projects[p].removeMember(id);
     }
 
-    // 4. Delete polymorphic object and compact pointer array
+    // 4. Remove from all Department partitions (and clear dept manager if needed)
+    for (int d = 0; d < this->departmentCount; ++d) {
+        this->departments[d].removeMember(id);
+        if (this->departments[d].getManagerID() == id) {
+            this->departments[d].clearManager();
+        }
+    }
+
+    // 5. Delete polymorphic staff object and compact array
     delete this->staff[idx];
     for (int i = idx; i < this->count - 1; ++i) {
         this->staff[i] = this->staff[i + 1];
@@ -295,7 +397,6 @@ int Company::giveBonus(int id, int bonus) {
     int idx = findIndexByID(id);
     if (idx == -1) return 0;
 
-    // Uses Employee friend operator+ without slicing derived Manager state
     Employee updated = bonus + *this->staff[idx];
     this->staff[idx]->setSalary(updated.getSalary());
     return 1;
@@ -305,7 +406,7 @@ int Company::incrementSalary(int id) {
     int idx = findIndexByID(id);
     if (idx == -1) return 0;
 
-    ++(*this->staff[idx]); // In-place prefix operator++
+    ++(*this->staff[idx]);
     return 1;
 }
 
@@ -327,7 +428,143 @@ int Company::addNameSuffix(int id, const char* suffix) {
     return 1;
 }
 
-// --- Company-Controlled Project Catalog & Assignments ---
+// --- Department Partition Management ---
+
+int Company::getDepartmentCount() const {
+    return this->departmentCount;
+}
+
+const Department* Company::getDepartmentAt(int index) const {
+    if (index < 0 || index >= this->departmentCount) return nullptr;
+    return &this->departments[index];
+}
+
+Department* Company::getDepartmentAt(int index) {
+    if (index < 0 || index >= this->departmentCount) return nullptr;
+    return &this->departments[index];
+}
+
+int Company::findDepartmentIndexByID(int deptId) const {
+    for (int i = 0; i < this->departmentCount; ++i) {
+        if (this->departments[i].getID() == deptId) return i;
+    }
+    return -1;
+}
+
+int Company::findDepartmentIndexByRole(const char* roleType) const {
+    if (roleType == nullptr || roleType[0] == '\0') return -1;
+    for (int i = 0; i < this->departmentCount; ++i) {
+        if (equals_case_insensitive(this->departments[i].getRoleType(), roleType) != 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int Company::addDepartment(const Department& dept) {
+    if (findDepartmentIndexByID(dept.getID()) != -1) return 0;
+
+    if (this->departmentCount >= this->departmentCapacity) {
+        resizeDepartments(this->departmentCapacity * 2);
+    }
+    this->departments[this->departmentCount] = dept;
+    ++this->departmentCount;
+    return 1;
+}
+
+int Company::removeDepartmentByID(int deptId) {
+    int dIdx = findDepartmentIndexByID(deptId);
+    if (dIdx == -1) return 0;
+
+    for (int i = 0; i < this->count; ++i) {
+        if (this->staff[i]->getDepartmentID() == deptId) {
+            this->staff[i]->setDepartmentID(-1);
+        }
+    }
+
+    for (int i = dIdx; i < this->departmentCount - 1; ++i) {
+        this->departments[i] = this->departments[i + 1];
+    }
+    --this->departmentCount;
+    return 1;
+}
+
+int Company::assignDepartmentManager(int deptId, int mgrId) {
+    int dIdx = findDepartmentIndexByID(deptId);
+    Manager* mgr = getManagerByID(mgrId);
+    if (dIdx == -1 || mgr == nullptr) return 0;
+
+    int prevMgrId = this->departments[dIdx].getManagerID();
+    if (prevMgrId >= 0 && prevMgrId != mgrId) {
+        Manager* prevMgr = getManagerByID(prevMgrId);
+        if (prevMgr != nullptr && prevMgr->getDepartmentID() == deptId) {
+            prevMgr->setDepartmentID(-1);
+        }
+    }
+
+    this->departments[dIdx].setManagerID(mgrId);
+    mgr->setDepartment(this->departments[dIdx].getName());
+    mgr->setDepartmentID(deptId);
+
+    // Link existing members of this department partition under this manager
+    int mCount = this->departments[dIdx].getMemberCount();
+    for (int i = 0; i < mCount; ++i) {
+        int empId = this->departments[dIdx].getMemberID(i);
+        if (empId != mgrId) {
+            assignEmployeeToManager(empId, mgrId);
+        }
+    }
+    return 1;
+}
+
+int Company::assignEmployeeToDepartment(int empId, int deptId) {
+    int eIdx = findIndexByID(empId);
+    int dIdx = findDepartmentIndexByID(deptId);
+    if (eIdx == -1 || dIdx == -1) return 0;
+
+    int oldDeptId = this->staff[eIdx]->getDepartmentID();
+    if (oldDeptId >= 0 && oldDeptId != deptId) {
+        int oldIdx = findDepartmentIndexByID(oldDeptId);
+        if (oldIdx != -1) {
+            this->departments[oldIdx].removeMember(empId);
+        }
+    }
+
+    this->departments[dIdx].addMember(empId);
+    this->staff[eIdx]->setDepartmentID(deptId);
+
+    int deptMgrId = this->departments[dIdx].getManagerID();
+    if (deptMgrId >= 0 && deptMgrId != empId) {
+        assignEmployeeToManager(empId, deptMgrId);
+    }
+    return 1;
+}
+
+int Company::getDepartmentPayroll(int deptId) const {
+    int dIdx = findDepartmentIndexByID(deptId);
+    if (dIdx == -1) return 0;
+
+    int total = 0;
+    const Department& dept = this->departments[dIdx];
+    int mCount = dept.getMemberCount();
+    for (int i = 0; i < mCount; ++i) {
+        int eIdx = findIndexByID(dept.getMemberID(i));
+        if (eIdx != -1) {
+            total += this->staff[eIdx]->calculateCompensation();
+        }
+    }
+
+    int mgrId = dept.getManagerID();
+    if (mgrId >= 0 && dept.hasMember(mgrId) == 0) {
+        int mIdx = findIndexByID(mgrId);
+        if (mIdx != -1) {
+            total += this->staff[mIdx]->calculateCompensation();
+        }
+    }
+    return total;
+}
+
+// --- Company-Controlled Project Catalog & Mandatory PM ---
 
 int Company::getProjectCount() const {
     return this->projectCount;
@@ -352,7 +589,7 @@ int Company::findProjectIndexByID(int projId) const {
 
 int Company::addProject(const Project& proj) {
     if (findProjectIndexByID(proj.getID()) != -1) {
-        return 0; // Reject duplicate project ID
+        return 0;
     }
     if (this->projectCount >= this->projectCapacity) {
         resizeProjects(this->projectCapacity * 2);
@@ -362,16 +599,51 @@ int Company::addProject(const Project& proj) {
     return 1;
 }
 
+int Company::createProjectWithPM(int id, const char* name, const char* location,
+                                 const char* category, int budget, int pmId) {
+    if (findProjectIndexByID(id) != -1) return 0;
+    if (getProjectManagerByID(pmId) == nullptr) return 0; // Must have a valid ProjectManager
+
+    Project proj(id, name, location, budget, category, "Planned");
+    if (addProject(proj) == 0) return 0;
+    return assignProjectPM(id, pmId);
+}
+
 int Company::updateProject(int projId, const char* name, const char* location, int budget) {
     int pIdx = findProjectIndexByID(projId);
     if (pIdx == -1) return 0;
 
     this->projects[pIdx].set(projId, name, location, budget);
-
-    // Keep synced copies on all assigned staff members up to date
     for (int i = 0; i < this->count; ++i) {
         this->staff[i]->update_project_by_id(projId, name, location, budget);
     }
+    return 1;
+}
+
+int Company::updateProjectFull(int projId, const char* name, const char* location,
+                               const char* category, const char* status, int budget) {
+    int pIdx = findProjectIndexByID(projId);
+    if (pIdx == -1) return 0;
+
+    this->projects[pIdx].set(projId, name, location, budget, category, status);
+    for (int i = 0; i < this->count; ++i) {
+        this->staff[i]->update_project_by_id(projId, name, location, budget);
+        if (this->staff[i]->has_project(projId) != 0) {
+            // Sync category/status on employee copy if present
+            for (int j = 0; j < this->staff[i]->get_num_of_projects(); ++j) {
+                if (this->staff[i]->get_project_id(j) == projId) {
+                    this->staff[i]->set_project(j, projId, name, location, budget);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+int Company::setProjectStatus(int projId, const char* status) {
+    int pIdx = findProjectIndexByID(projId);
+    if (pIdx == -1 || status == nullptr || status[0] == '\0') return 0;
+    this->projects[pIdx].setStatus(status);
     return 1;
 }
 
@@ -379,7 +651,6 @@ int Company::removeProjectByID(int projId) {
     int pIdx = findProjectIndexByID(projId);
     if (pIdx == -1) return 0;
 
-    // Detach from responsible Manager if assigned
     int mgrId = this->projects[pIdx].getManagerID();
     if (mgrId >= 0) {
         Manager* mgr = getManagerByID(mgrId);
@@ -388,12 +659,10 @@ int Company::removeProjectByID(int projId) {
         }
     }
 
-    // Remove synced project from every staff member
     for (int i = 0; i < this->count; ++i) {
         this->staff[i]->remove_project_by_id(projId);
     }
 
-    // Compact catalog array
     for (int i = pIdx; i < this->projectCount - 1; ++i) {
         this->projects[i] = this->projects[i + 1];
     }
@@ -417,6 +686,14 @@ int Company::assignProjectManager(int projId, int mgrId) {
     this->projects[pIdx].setManagerID(mgrId);
     newMgr->addManagedProject(projId);
     return 1;
+}
+
+int Company::assignProjectPM(int projId, int pmId) {
+    int pIdx = findProjectIndexByID(projId);
+    ProjectManager* pm = getProjectManagerByID(pmId);
+    if (pIdx == -1 || pm == nullptr) return 0; // Strictly requires a ProjectManager
+
+    return assignProjectManager(projId, pmId);
 }
 
 int Company::assignProjectToEmployee(int projId, int empId) {
@@ -506,7 +783,51 @@ int Company::unassignEmployeeFromManager(int empId) {
     return 1;
 }
 
-// --- Analytics & Sample Data ---
+// --- Distribution & Payroll Analytics ---
+
+int Company::getProjectCountByLocation(const char* location) const {
+    if (location == nullptr) return 0;
+    int total = 0;
+    for (int i = 0; i < this->projectCount; ++i) {
+        if (equals_case_insensitive(this->projects[i].getLocation(), location) != 0) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+int Company::getProjectCountByCategory(const char* category) const {
+    if (category == nullptr) return 0;
+    int total = 0;
+    for (int i = 0; i < this->projectCount; ++i) {
+        if (equals_case_insensitive(this->projects[i].getCategory(), category) != 0) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+int Company::getBudgetByLocation(const char* location) const {
+    if (location == nullptr) return 0;
+    int total = 0;
+    for (int i = 0; i < this->projectCount; ++i) {
+        if (equals_case_insensitive(this->projects[i].getLocation(), location) != 0) {
+            total += this->projects[i].getBudget();
+        }
+    }
+    return total;
+}
+
+int Company::getBudgetByCategory(const char* category) const {
+    if (category == nullptr) return 0;
+    int total = 0;
+    for (int i = 0; i < this->projectCount; ++i) {
+        if (equals_case_insensitive(this->projects[i].getCategory(), category) != 0) {
+            total += this->projects[i].getBudget();
+        }
+    }
+    return total;
+}
 
 int Company::getTotalPayroll() const {
     if (this->count <= 0) return 0;
@@ -517,6 +838,14 @@ int Company::getTotalPayroll() const {
     }
     int total = total_salaries(salaries, this->count);
     delete[] salaries;
+    return total;
+}
+
+int Company::getTotalCompensationPayroll() const {
+    int total = 0;
+    for (int i = 0; i < this->count; ++i) {
+        total += this->staff[i]->calculateCompensation();
+    }
     return total;
 }
 
@@ -541,32 +870,52 @@ int Company::getTopPerformerIndex() const {
 }
 
 void Company::seedSampleData() {
-    // 1. Managers
-    addManager(Manager(101, "Mohamed Yasser", 22000, "Software Engineering"));
-    addManager(Manager(102, "Laila Mansour", 24000, "Cloud & Data"));
+    // 1. Department Partitions (one per role type)
+    addDepartment(Department(1, "Engineering", "Engineer"));
+    addDepartment(Department(2, "Sales", "Salesperson"));
+    addDepartment(Department(3, "Human Resources", "HRSpecialist"));
+    addDepartment(Department(4, "Project Management Office", "ProjectManager"));
 
-    // 2. Employees
-    addEmployee(Employee(201, "Sara Ahmed", 15000));
-    addEmployee(Employee(202, "Omar Hassan", 15000));
-    addEmployee(Employee(203, "Nadia Adel", 14000));
+    // 2. Department Managers & Project Managers
+    addManager(Manager(101, "Mohamed Yasser", 22000, "Engineering", 3000));
+    addManager(Manager(102, "Hany Adel", 20000, "Sales", 2500));
+    addManager(Manager(103, "Mona Tarek", 19000, "Human Resources", 2000));
+    addManager(ProjectManager(104, "Laila Mansour", 26000, "Project Management Office", 3500, "Agile", 1));
+    addManager(ProjectManager(105, "Khaled Nabil", 23000, "Project Management Office", 2000, "Scrum", 1));
 
-    // 3. Team Hierarchy (Employees working under Managers)
-    assignEmployeeToManager(201, 101);
-    assignEmployeeToManager(202, 101);
-    assignEmployeeToManager(203, 102);
+    assignDepartmentManager(1, 101);
+    assignDepartmentManager(2, 102);
+    assignDepartmentManager(3, 103);
+    assignDepartmentManager(4, 104);
 
-    // 4. Company-owned Projects + Manager Responsibility + Employee Assignments
-    addProject(Project(1, "Payroll Engine", "Cairo", 50000));
-    addProject(Project(2, "HR Portal", "Alexandria", 35000));
-    addProject(Project(3, "Analytics Core", "Giza", 60000));
+    // 3. Specialized Employees (auto-partitioned by role into Departments & Managers)
+    addStaffToPartition(Engineer(201, "Sara Ahmed", 15000, "Backend", 10, 150));
+    addStaffToPartition(Engineer(202, "Omar Hassan", 16000, "Data & AI", 8, 200));
+    addStaffToPartition(Salesperson(203, "Youssef Samir", 11000, 120000, 5));
+    addStaffToPartition(Salesperson(204, "Salma Fathy", 12000, 95000, 4));
+    addStaffToPartition(HRSpecialist(205, "Nadia Adel", 13000, "Recruiting", 6, 400));
+    assignEmployeeToDepartment(105, 4);
 
-    assignProjectManager(1, 101);
-    assignProjectManager(2, 101);
-    assignProjectManager(3, 102);
+    // 4. Company Projects (every Project requires a ProjectManager)
+    createProjectWithPM(1, "Payroll Engine", "Cairo", "Software", 50000, 104);
+    setProjectStatus(1, "Active");
 
+    createProjectWithPM(2, "Cloud AI Analytics", "Giza", "Data & AI", 90000, 105);
+    setProjectStatus(2, "Active");
+
+    createProjectWithPM(3, "Enterprise CRM Rollout", "Cairo", "Sales & Marketing", 45000, 105);
+    setProjectStatus(3, "Planned");
+
+    createProjectWithPM(4, "Alexandria Data Center", "Alexandria", "Infrastructure", 120000, 104);
+    setProjectStatus(4, "Completed");
+
+    // 5. Assign Cross-Functional Teams to Projects
     assignProjectToEmployee(1, 201);
-    assignProjectToEmployee(1, 202);
+    assignProjectToEmployee(1, 205);
+    assignProjectToEmployee(2, 202);
     assignProjectToEmployee(2, 201);
-    assignProjectToEmployee(3, 202);
     assignProjectToEmployee(3, 203);
+    assignProjectToEmployee(3, 204);
+    assignProjectToEmployee(4, 202);
+    assignProjectToEmployee(4, 203);
 }

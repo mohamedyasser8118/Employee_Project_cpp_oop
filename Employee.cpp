@@ -35,6 +35,7 @@ Employee::Employee() {
     this->name = copy_cstr("");
     this->salary = 0;
     this->managerID = -1;
+    this->departmentID = -1;
     this->proj = nullptr;
     this->num_of_projects = 0;
 }
@@ -44,6 +45,7 @@ Employee::Employee(int ID, const char name[], int salary) {
     this->name = copy_cstr(name);
     this->salary = salary;
     this->managerID = -1;
+    this->departmentID = -1;
     this->proj = nullptr;
     this->num_of_projects = 0;
 }
@@ -53,6 +55,7 @@ Employee::Employee(const Employee& employee) {
     this->name = copy_cstr(employee.name);
     this->salary = employee.salary;
     this->managerID = employee.managerID;
+    this->departmentID = employee.departmentID;
     this->num_of_projects = employee.num_of_projects;
 
     if (employee.num_of_projects > 0 && employee.proj != nullptr) {
@@ -87,10 +90,25 @@ int Employee::isManager() const {
     return 0;
 }
 
+int Employee::isProjectManager() const {
+    return 0;
+}
+
+int Employee::calculateCompensation() const {
+    return this->salary;
+}
+
 void Employee::printDetails() const {
+    int totalComp = calculateCompensation();
     cout << "[" << getRole() << "] ID : " << this->ID
          << " | Name : " << this->name
          << " | Salary : " << this->salary;
+    if (totalComp != this->salary) {
+        cout << " | Total Comp : " << totalComp;
+    }
+    if (this->departmentID >= 0) {
+        cout << " | Dept ID : " << this->departmentID;
+    }
     if (this->managerID >= 0) {
         cout << " | Manager ID : " << this->managerID;
     }
@@ -114,6 +132,10 @@ int Employee::getSalary() const {
 
 int Employee::getManagerID() const {
     return this->managerID;
+}
+
+int Employee::getDepartmentID() const {
+    return this->departmentID;
 }
 
 int Employee::get_num_of_projects() const {
@@ -160,6 +182,10 @@ void Employee::setSalary(int salary) {
 
 void Employee::setManagerID(int mgrId) {
     this->managerID = mgrId;
+}
+
+void Employee::setDepartmentID(int deptId) {
+    this->departmentID = deptId;
 }
 
 void Employee::set_num_of_projects(int num_of_projects) {
@@ -269,6 +295,7 @@ Employee& Employee::operator=(const Employee& other) {
     this->name = new_name;
     this->salary = other.salary;
     this->managerID = other.managerID;
+    this->departmentID = other.departmentID;
     this->proj = new_proj;
     this->num_of_projects = other.num_of_projects;
     return *this;

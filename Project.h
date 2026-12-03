@@ -2,19 +2,22 @@
 #define PROJECT_H
 
 /**
- * @brief First-class Project entity managed by Company and assigned to Managers and Employees.
+ * @brief First-class Project entity managed by Company and led by a ProjectManager.
  *
- * Manages its own dynamic C-strings (`name`, `location`) and dynamic `memberIDs` array
- * via the Rule of Three. Uses only C-strings and `int` flags (`1`/`0`) — no `std::string` or `bool`.
+ * Tracks project metadata (`ID`, `name`, `location`, `budget`, `category`, `status`),
+ * its responsible Project Manager (`managerID`), and assigned team members (`memberIDs`).
+ * Uses only C-strings and `int` flags (`1`/`0`) — no `std::string` or `bool`.
  */
 class Project {
 private:
     int ID;
     char* name;
     char* location;
+    char* category;      // Project kind (e.g., "Software", "Data & AI", "Sales & Marketing", "Infrastructure")
+    char* status;        // Lifecycle status: "Planned", "Active", "Completed"
     int budget;
-    int managerID;       // Responsible Manager's ID (-1 if unassigned)
-    int* memberIDs;      // Dynamic array of assigned Employee IDs
+    int managerID;       // Responsible Project Manager's ID (-1 if unassigned)
+    int* memberIDs;      // Dynamic array of assigned staff IDs
     int memberCount;
     int memberCapacity;
 
@@ -23,7 +26,8 @@ private:
 public:
     // --- Constructors & Destructor (Rule of Three) ---
     Project();
-    Project(int id, const char* name, const char* location, int budget = 0);
+    Project(int id, const char* name, const char* location, int budget = 0,
+            const char* category = "General", const char* status = "Planned");
     Project(const Project& other);
     Project& operator=(const Project& other);
     ~Project();
@@ -32,8 +36,11 @@ public:
     int getID() const;
     const char* getName() const;
     const char* getLocation() const;
+    const char* getCategory() const;
+    const char* getStatus() const;
     int getBudget() const;
     int getManagerID() const;
+    int getPMID() const;
     int getMemberCount() const;
     int getMemberID(int index) const;
 
@@ -41,10 +48,15 @@ public:
     void setID(int id);
     void setName(const char* name);
     void setLocation(const char* location);
+    void setCategory(const char* category);
+    void setStatus(const char* status);
     void setBudget(int budget);
     void setManagerID(int mgrId);
     void clearManager();
-    void set(int id, const char* name, const char* location, int budget = 0);
+    void setPMID(int pmId);
+    void clearPM();
+    void set(int id, const char* name, const char* location, int budget = 0,
+             const char* category = nullptr, const char* status = nullptr);
 
     // --- Team Member Management (ID-based) ---
     int addMember(int empId);

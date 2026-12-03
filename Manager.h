@@ -27,10 +27,14 @@ private:
     void resizeTeam(int newCap);
     void resizeManagedProjects(int newCap);
 
+protected:
+    int managementAllowance;
+
 public:
     // --- Constructors & Destructor (Rule of Three) ---
     Manager();
-    Manager(int ID, const char name[], int salary, const char department[] = "General");
+    Manager(int ID, const char name[], int salary,
+            const char department[] = "General", int managementAllowance = 0);
     Manager(const Manager& other);
     Manager& operator=(const Manager& other);
     ~Manager() override;
@@ -39,11 +43,14 @@ public:
     Employee* clone() const override;
     const char* getRole() const override;
     int isManager() const override;
+    int calculateCompensation() const override;
     void printDetails() const override;
 
-    // --- Department ---
+    // --- Department & Allowance ---
     const char* getDepartment() const;
     void setDepartment(const char* dept);
+    int getManagementAllowance() const;
+    void setManagementAllowance(int allowance);
 
     // --- Team / Direct Reports Management (ID-based) ---
     int addTeamMember(int empId);

@@ -20,6 +20,7 @@ protected:
     char* name;
     int salary;
     int managerID;       // ID of supervising Manager (-1 if unassigned)
+    int departmentID;    // ID of assigned Department partition (-1 if unassigned)
     Project* proj;
     int num_of_projects;
 
@@ -34,6 +35,8 @@ public:
     virtual Employee* clone() const;
     virtual const char* getRole() const;
     virtual int isManager() const;
+    virtual int isProjectManager() const;
+    virtual int calculateCompensation() const;
     virtual void printDetails() const;
 
     // --- Employee Getters ---
@@ -41,6 +44,7 @@ public:
     const char* getName() const;
     int getSalary() const;
     int getManagerID() const;
+    int getDepartmentID() const;
     int get_num_of_projects() const;
 
     // --- Safe Project Accessors (read-only, bounds-checked) ---
@@ -54,6 +58,7 @@ public:
     void setName(const char name[]);
     void setSalary(int salary);
     void setManagerID(int mgrId);
+    void setDepartmentID(int deptId);
     void set_num_of_projects(int num_of_projects);
     void set_project(int index, int id, const char* name, const char* location, int budget = 0);
     void add_project(int id, const char* name, const char* location, int budget = 0);

@@ -72,6 +72,7 @@ void Manager::resizeManagedProjects(int newCap) {
 
 Manager::Manager() : Employee() {
     this->department = dup_manager_cstr("General");
+    this->managementAllowance = 0;
     this->teamIDs = nullptr;
     this->teamCount = 0;
     this->teamCapacity = 0;
@@ -80,9 +81,11 @@ Manager::Manager() : Employee() {
     this->managedProjectCapacity = 0;
 }
 
-Manager::Manager(int ID, const char name[], int salary, const char department[])
+Manager::Manager(int ID, const char name[], int salary,
+                 const char department[], int managementAllowance)
     : Employee(ID, name, salary) {
     this->department = dup_manager_cstr(department);
+    this->managementAllowance = managementAllowance;
     this->teamIDs = nullptr;
     this->teamCount = 0;
     this->teamCapacity = 0;
@@ -93,6 +96,7 @@ Manager::Manager(int ID, const char name[], int salary, const char department[])
 
 Manager::Manager(const Manager& other) : Employee(other) {
     this->department = dup_manager_cstr(other.department);
+    this->managementAllowance = other.managementAllowance;
 
     this->teamCount = other.teamCount;
     this->teamCapacity = (other.teamCapacity > 0) ? other.teamCapacity : 0;
@@ -141,6 +145,7 @@ Manager& Manager::operator=(const Manager& other) {
     delete[] this->managedProjectIDs;
 
     this->department = newDept;
+    this->managementAllowance = other.managementAllowance;
     this->teamIDs = newTeam;
     this->teamCount = newTeamCount;
     this->teamCapacity = newTeamCap;
@@ -177,11 +182,22 @@ int Manager::isManager() const {
     return 1;
 }
 
+int Manager::calculateCompensation() const {
+    return this->salary + this->managementAllowance;
+}
+
 void Manager::printDetails() const {
+    int totalComp = calculateCompensation();
     cout << "[" << getRole() << " - " << this->department << "] ID : " << this->ID
          << " | Name : " << this->name
-         << " | Salary : " << this->salary
-         << " | Managed Projects : " << this->managedProjectCount
+         << " | Salary : " << this->salary;
+    if (totalComp != this->salary) {
+        cout << " | Total Comp : " << totalComp;
+    }
+    if (this->departmentID >= 0) {
+        cout << " | Dept ID : " << this->departmentID;
+    }
+    cout << " | Managed Projects : " << this->managedProjectCount
          << " | Direct Reports : " << this->teamCount << endl;
     if (this->num_of_projects > 0) {
         cout << "   Assigned Work:" << endl;
@@ -189,7 +205,7 @@ void Manager::printDetails() const {
     }
 }
 
-// --- Department ---
+// --- Department & Allowance ---
 
 const char* Manager::getDepartment() const {
     return this->department;
@@ -199,6 +215,14 @@ void Manager::setDepartment(const char* dept) {
     char* next = dup_manager_cstr(dept);
     delete[] this->department;
     this->department = next;
+}
+
+int Manager::getManagementAllowance() const {
+    return this->managementAllowance;
+}
+
+void Manager::setManagementAllowance(int allowance) {
+    this->managementAllowance = allowance;
 }
 
 // --- Team / Direct Reports Management ---
