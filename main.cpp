@@ -4,15 +4,14 @@
 #include "Employee.h"
 using namespace std;
 
+// Entry point: tests all Employee constructors, setters, getters, and printEmployee()
 int main() {
     // 1. Parameterized constructor + getters + printEmployee
-    // Employee e4,e5;
-    // e4(100,"ahmed",10000);
-    // e4.printEmployee();
     Employee e1(1, "mo", 1000);
     cout << "e1 (parameterized): ";
     e1.printEmployee();
     cout << endl;
+    // Runtime assertions: abort with file/line info if any value mismatches
     assert(e1.getID() == 1);
     assert(strcmp(e1.getName(), "mo") == 0);
     assert(e1.getSalary() == 1000);
