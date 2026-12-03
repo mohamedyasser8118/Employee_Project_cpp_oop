@@ -17,7 +17,13 @@ The repository is structured in **stages** (tracked with Git tags) to demonstrat
 
 ## Progress & Stages
 
-### Stage 1 (`stage-1`) — Classes, Encapsulation, Constructors, Getters & Setters
+| Stage | GitHub Snapshot | Focus |
+|---|---|---|
+| **Stage 1** | [View `stage-1`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-1) | Classes, Encapsulation, Constructors, Getters & Setters |
+| **Stage 2** | [View `stage-2`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-2) | Dynamic Memory, Private Nested `projects`, Rule of Three, Operator Overloading |
+| **Stage 3** | [View `stage-3`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-3) | Interactive Company HR Dashboard (`ConsoleUI` + `Company`) |
+
+### Stage 1 ([`stage-1`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-1)) — Classes, Encapsulation, Constructors, Getters & Setters
 - **Header / Implementation Separation:** Split class declaration (`Employee.h`) from implementation (`Employee.cpp`).
 - **Encapsulation:** Private data members (`ID`, `name`, `salary`) accessed through public getters/setters.
 - **Constructors:** Default `Employee()` and parameterized `Employee(int ID, const char name[], int salary)`.
@@ -25,7 +31,7 @@ The repository is structured in **stages** (tracked with Git tags) to demonstrat
 
 ---
 
-### Stage 2 — Dynamic Memory, Composition, Rule of Three & Operator Overloading
+### Stage 2 ([`stage-2`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-2)) — Dynamic Memory, Composition, Rule of Three & Operator Overloading
 - **Dynamic C-Strings & Rule of Three:** Replaced fixed buffers with dynamic `char* name` and `projects* proj` plus custom copy constructor, `operator=`, and destructor.
 - **Private Nested `struct projects`:** Encapsulated `projects` inside `Employee` with its own Rule of Three and bounds-checked accessors (`add_project`, `get_project_id`, `get_project_name`, `get_project_location`).
 - **Operator Overloading:** `==`, `!=`, `>`, `<`, `>=`, `<=` (salary first, project count tie-breaker), `operator const char*()`, `explicit operator int()`, `+` (member & friend), and prefix/postfix `++`.
@@ -33,7 +39,7 @@ The repository is structured in **stages** (tracked with Git tags) to demonstrat
 
 ---
 
-### Stage 3 — Interactive Company HR Dashboard (`ConsoleUI` + `Company`)
+### Stage 3 ([`stage-3`](https://github.com/mohamedyasser8118/Employee_Project_cpp_oop/tree/stage-3)) — Interactive Company HR Dashboard (`ConsoleUI` + `Company`)
 
 #### Why Option 3 (Dedicated Classes)?
 Instead of merging `task8_menu.cpp` and `Dynamic_Line_Editor.cpp` into one monolithic `main.cpp` or procedural header, their behaviors were refactored into dedicated OOP classes with clean separation of concerns:
